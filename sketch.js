@@ -1,12 +1,12 @@
 // 1단계: 무대
 // - 800 x 600
-// - 중앙에 자석 원
+// - 중앙에 사람 얼굴 (마우스를 따라 보고, 가끔 깜빡임)
 // - 바닥 / 천장 / 좌우 벽
-// - 마우스로 자석 잡아끌기
+// - 마우스로 얼굴 잡아끌기
 
 let engine;
 let world;
-let magnet;
+let face;
 let walls = [];
 let dragging = false;
 let dragOffset = { x: 0, y: 0 };
@@ -31,8 +31,8 @@ function setup() {
   ];
   Matter.Composite.add(world, walls);
 
-  // 자석
-  magnet = new Magnet(world, width / 2, height / 2, 100);
+  // 얼굴
+  face = new Face(world, width / 2, height / 2, 100);
 
   Matter.Runner.run(engine);
 }
@@ -40,34 +40,34 @@ function setup() {
 function draw() {
   background(18, 20, 24);
 
-  dragMagnet();
-  magnet.updateMotion();
+  dragFace();
+  face.updateMotion();
 
   drawWalls();
-  magnet.draw();
+  face.draw();
   drawHint();
   drawCursor();
 }
 
-function dragMagnet() {
+function dragFace() {
   if (!dragging) return;
 
-  // 목표 지점으로 부드럽게 따라가게 해서 "묵직한 자석" 느낌을 준다
+  // 목표 지점으로 부드럽게 따라가게 해서 "묵직한 얼굴" 느낌을 준다
   const targetX = mouseX + dragOffset.x;
   const targetY = mouseY + dragOffset.y;
-  const p = magnet.position;
+  const p = face.position;
 
-  magnet.moveTo(
+  face.moveTo(
     p.x + (targetX - p.x) * 0.4,
     p.y + (targetY - p.y) * 0.4
   );
 }
 
 function mousePressed() {
-  if (!magnet) return;
+  if (!face) return;
 
-  const p = magnet.position;
-  if (dist(mouseX, mouseY, p.x, p.y) < magnet.r + 30) {
+  const p = face.position;
+  if (dist(mouseX, mouseY, p.x, p.y) < face.r + 30) {
     dragging = true;
     dragOffset = { x: p.x - mouseX, y: p.y - mouseY };
   }
@@ -90,7 +90,7 @@ function drawHint() {
   fill(150, 160, 175, 170);
   textAlign(CENTER, CENTER);
   textSize(14);
-  text('자석을 마우스로 잡아끌어 봐', width / 2, height - 26);
+  text('얼굴을 마우스로 잡아끌어 봐', width / 2, height - 26);
 }
 
 function drawCursor() {

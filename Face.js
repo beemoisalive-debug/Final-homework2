@@ -1,0 +1,215 @@
+// 화면 중앙의 얼굴.
+// 물리적으로는 원형 정적 바디라서, 2단계부터 침(needle)을 끌어당기는 역할을 한다.
+// 얼굴은 마우스를 바라보고, 가끔 깜빡인다.
+class Face {
+  constructor(world, x, y, r) {
+    this.r = r;
+    this.attracted = [];
+    this.prevPosition = { x, y };
+    this.velocity = { x: 0, y: 0 };
+
+    this.nextBlinkAt = 1200;
+    this.blinkStarted = -1;
+
+    this.body = Matter.Bodies.circle(x, y, r, {
+      isStatic: true,
+      friction: 0.4,
+      restitution: 0.2,
+      label: 'face'
+    });
+
+    Matter.Composite.add(world, this.body);
+  }
+
+  get position() {
+    return this.body.position;
+  }
+
+  addAttracted(bodies) {
+    this.attracted.push(...bodies);
+  }
+
+  moveTo(x, y) {
+    Matter.Body.setPosition(this.body, { x, y });
+  }
+
+  // 한 프레임 동안 얼굴이 얼마나 움직였는지 (3단계 "흔들기" 감지에 사용)
+  updateMotion() {
+    const p = this.body.position;
+    this.velocity = {
+      x: p.x - this.prevPosition.x,
+      y: p.y - this.prevPosition.y
+    };
+    this.prevPosition = { x: p.x, y: p.y };
+  }
+
+  attract() {
+    // 2단계에서 구현
+  }
+
+  draw() {
+    const p = this.body.position;
+
+    // 드래그 속도에 따라 고개를 살짝 기울인다
+    const tilt = constrain(this.velocity.x * 0.012, -0.16, 0.16);
+
+    push();
+    translate(p.x, p.y);
+    rotate(tilt);
+
+    this.drawAura();
+    this.drawEars();
+    this.drawHead();
+    this.drawFeatures();
+
+    pop();
+  }
+
+  drawAura() {
+    noStroke();
+    const r = this.r;
+
+    // 얼굴 뒤의 아주 옅은 빛무리
+    for (let i = 7; i >= 1; i--) {
+      fill(135, 195, 255, 3.5);
+      ellipse(0, 0, (r + i * 12) * 2, (r + i * 12) * 2);
+    }
+
+    // 바닥 그림자 느낌
+    fill(0, 0, 0, 22);
+    ellipse(0, 14, r * 2.12, r * 2.02);
+  }
+
+  drawEars() {
+    const r = this.r;
+    noStroke();
+
+    // 바깥 귀
+    fill(232, 182, 151);
+    ellipse(-r + 2, 8, 32, 44);
+    ellipse(r - 2, 8, 32, 44);
+
+    // 안쪽 귀
+    fill(205, 145, 122, 150);
+    ellipse(-r + 1, 8, 15, 24);
+    ellipse(r - 1, 8, 15, 24);
+  }
+
+  drawHead() {
+    const r = this.r;
+    const ctx = drawingContext;
+
+    // 얼굴 피부 (왼쪽 위가 밝고 아래로 갈수록 어두운 그라데이션)
+    ctx.save();
+    const g = ctx.createRadialGradient(
+      -r * 0.32, -r * 0.38, r * 0.08,
+      0, 0, r * 1.08
+    );
+    g.addColorStop(0, '#ffe3cd');
+    g.addColorStop(0.55, '#f3cdb2');
+    g.addColorStop(1, '#dfa98a');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 턱 아래 은은한 그늘
+    noStroke();
+    fill(198, 140, 116, 26);
+    ellipse(0, r * 0.58, r * 1.15, r * 0.62);
+  }
+
+  drawFeatures() {
+    const r = this.r;
+
+    // --- 눈 ---
+    const eyeY = -16;
+    const eyeDX = 37;
+    const open = this.blinkAmount();
+
+    // 마우스 쪽을 바라보는 눈동자 오프셋
+    const dx = typeof mouseX === 'number' ? mouseX - this.position.x : 0;
+    const dy = typeof mouseY === 'number' ? mouseY - this.position.y : 0;
+    const lookX = constrain(dx * 0.018, -4, 4);
+    const lookY = constrain(dy * 0.018, -3, 3);
+
+    // 눈 흰자
+    noStroke();
+    fill(255, 252, 248);
+    ellipse(-eyeDX, eyeY, 34, 27 * open);
+    ellipse(eyeDX, eyeY, 34, 27 * open);
+
+    if (open > 0.35) {
+      // 눈동자
+      fill(48, 40, 44);
+      ellipse(-eyeDX + lookX, eyeY + lookY, 14, 16);
+      ellipse(eyeDX + lookX, eyeY + lookY, 14, 16);
+
+      // 반짝임
+      fill(255, 240, 230, 230);
+      ellipse(-eyeDX + lookX - 3.5, eyeY + lookY - 4, 4, 4);
+      ellipse(eyeDX + lookX - 3.5, eyeY + lookY - 4, 4, 4);
+    } else {
+      // 감은 눈꺼풀
+      stroke(120, 80, 70);
+      strokeWeight(3);
+      noFill();
+      arc(-eyeDX, eyeY, 32, 10, PI + 0.15, TWO_PI - 0.15);
+      arc(eyeDX, eyeY, 32, 10, PI + 0.15, TWO_PI - 0.15);
+    }
+
+    // --- 눈썹 ---
+    stroke(150, 105, 86);
+    strokeWeight(3.6);
+    noFill();
+    arc(-eyeDX, eyeY - 19, 30, 12, PI + 0.30, TWO_PI - 0.20);
+    arc(eyeDX, eyeY - 19, 30, 12, PI + 0.20, TWO_PI - 0.30);
+
+    // --- 코 ---
+    stroke(191, 136, 108);
+    strokeWeight(3.4);
+    noFill();
+    beginShape();
+    vertex(0, -4);
+    vertex(-4, 14);
+    vertex(3, 19);
+    endShape();
+    fill(191, 136, 108, 120);
+    noStroke();
+    ellipse(-7, 19, 5, 3.5);
+    ellipse(7, 19, 5, 3.5);
+
+    // --- 입 ---
+    stroke(163, 82, 88);
+    strokeWeight(4);
+    noFill();
+    arc(0, 34, 46, 26, 0.12 * PI, 0.88 * PI);
+
+    // --- 볼터치 ---
+    noStroke();
+    fill(233, 128, 128, 58);
+    ellipse(-r * 0.58, 24, 30, 17);
+    ellipse(r * 0.58, 24, 30, 17);
+  }
+
+  blinkAmount() {
+    const now = millis();
+
+    if (now > this.nextBlinkAt && this.blinkStarted < 0) {
+      this.blinkStarted = now;
+      this.nextBlinkAt = now + random(2600, 6500);
+    }
+
+    if (this.blinkStarted >= 0) {
+      const t = (now - this.blinkStarted) / 140;
+      if (t >= 1) {
+        this.blinkStarted = -1;
+        return 1;
+      }
+      return 1 - sin(t * PI) * 0.95;
+    }
+
+    return 1;
+  }
+}
