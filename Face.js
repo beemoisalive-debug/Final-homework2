@@ -7,6 +7,8 @@ class Face {
     this.attracted = [];
     this.prevPosition = { x, y };
     this.velocity = { x: 0, y: 0 };
+    this.tilt = 0;
+    this.pull = 0.007; // 인력 세기 (중력의 약 7배)
 
     this.nextBlinkAt = 1200;
     this.blinkStarted = -1;
@@ -15,7 +17,8 @@ class Face {
       isStatic: true,
       friction: 0.4,
       restitution: 0.2,
-      label: 'face'
+      label: 'face',
+      collisionFilter: { category: 0x0001, mask: 0x0002 }
     });
 
     Matter.Composite.add(world, this.body);
@@ -41,17 +44,39 @@ class Face {
       y: p.y - this.prevPosition.y
     };
     this.prevPosition = { x: p.x, y: p.y };
+
+    // 드래그 속도에 따라 고개를 살짝 기울인다
+    this.tilt = constrain(this.velocity.x * 0.012, -0.16, 0.16);
   }
 
   attract() {
-    // 2단계에서 구현
+    const cx = this.body.position.x;
+    const cy = this.body.position.y;
+
+    for (const body of this.attracted) {
+      const dx = cx - body.position.x;
+      const dy = cy - body.position.y;
+      const distance = Math.hypot(dx, dy) || 1;
+
+      // 너무 멀면 힘을 주지 않는다 (화면 밖으로 날아간 침 방지)
+      if (distance > 620) continue;
+
+      // 가까울수록 강하게 끌어당긴다
+      const falloff = 100 / Math.max(distance, 70);
+      const accel = this.pull * falloff;
+
+      Matter.Body.applyForce(body, body.position, {
+        x: (dx / distance) * accel * body.mass,
+        y: (dy / distance) * accel * body.mass
+      });
+    }
   }
 
   draw() {
     const p = this.body.position;
 
     // 드래그 속도에 따라 고개를 살짝 기울인다
-    const tilt = constrain(this.velocity.x * 0.012, -0.16, 0.16);
+    const tilt = this.tilt;
 
     push();
     translate(p.x, p.y);
