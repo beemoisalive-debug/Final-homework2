@@ -4,6 +4,10 @@
 let head;
 let floorImg;
 let hintAlpha = 1;
+let sweats = [];
+let sweatAccum = 0;
+let sweatSound;
+let pointerInside = false;
 
 function setup() {
   createCanvas(windowWidth, windowHeight);
@@ -11,6 +15,15 @@ function setup() {
   noCursor();
   textFont('"Apple SD Gothic Neo", "Noto Sans KR", sans-serif');
   buildScene();
+  sweatSound = new SoundEngine();
+
+  document.documentElement.addEventListener('mouseleave', () => {
+    pointerInside = false;
+    head.release();
+  });
+  document.documentElement.addEventListener('mouseenter', () => {
+    pointerInside = true;
+  });
 }
 
 function buildScene() {
@@ -90,6 +103,10 @@ function draw() {
   head.update(t);
   head.draw();
 
+  spawnSweat();
+  updateSweat();
+  drawSweat();
+
   if (head.grabbed) hintAlpha = Math.max(0, hintAlpha - 0.045);
 
   drawHint();
@@ -107,6 +124,8 @@ function drawHint() {
 }
 
 function drawCursor() {
+  if (!pointerInside) return;
+
   const hover = head.hovering(mouseX, mouseY);
 
   noFill();
@@ -132,13 +151,66 @@ function drawCursor() {
 }
 
 function mousePressed() {
+  pointerInside = true;
+  sweatSound.start();
   head.grab(mouseX, mouseY);
 }
 
+function mouseMoved() {
+  pointerInside = true;
+}
+
 function mouseDragged() {
+  pointerInside = true;
   head.dragTo(mouseX, mouseY);
 }
 
 function mouseReleased() {
   head.release();
+}
+
+// ------------------------------------------------------------------
+// 땀: 머리를 흔드는 속도에 비례해서 사방으로 튀어 나간다
+// ------------------------------------------------------------------
+function spawnSweat() {
+  const speed = Math.sqrt(head.vel.x * head.vel.x + head.vel.y * head.vel.y);
+  if (speed < 5) {
+    sweatAccum = Math.max(0, sweatAccum - 0.1);
+    return;
+  }
+
+  sweatAccum += speed * 0.14;
+
+  while (sweatAccum >= 1) {
+    sweatAccum -= 1;
+
+    const a = random(Math.PI * 2);
+    const rr = head.r * random(0.82, 1.08);
+    const x = head.pos.x + Math.cos(a) * rr;
+    const y = head.pos.y + Math.sin(a) * rr;
+
+    const out = random(2.5, 6) + speed * 0.18;
+    const vx = head.vel.x * 0.75 + Math.cos(a) * out + random(-1.5, 1.5);
+    const vy = head.vel.y * 0.75 + Math.sin(a) * out + random(-1.5, 1.5);
+
+    sweats.push(new Sweat(x, y, vx, vy, random(2.6, 4.8)));
+
+    if (sweats.length > 240) sweats.shift();
+  }
+}
+
+function updateSweat() {
+  for (let i = sweats.length - 1; i >= 0; i--) {
+    const s = sweats[i];
+
+    // 벽에 닿으면 소리와 함께 사라진다
+    if (s.update()) {
+      sweatSound.playDrop(s.x, s.y, s.speed);
+      sweats.splice(i, 1);
+    }
+  }
+}
+
+function drawSweat() {
+  for (const s of sweats) s.draw();
 }
