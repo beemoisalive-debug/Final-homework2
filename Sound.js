@@ -81,4 +81,51 @@ class SoundEngine {
     osc.start(now);
     osc.stop(now + 0.5);
   }
+
+  // 땀방울이 벽에 닿을 때: 짧게 떨어지는 물방울 소리
+  playDrop(x, y, speed) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+
+    const now = this.ctx.currentTime;
+    if (now - this.lastPlay < 0.03) return;
+    if (this.voices > 14) return;
+
+    this.lastPlay = now;
+
+    const freq = 620 + Math.random() * 480 + Math.min(speed, 18) * 22;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.45, now + 0.09);
+
+    const volume = Math.min(0.16, 0.03 + speed * 0.005);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+
+    const pan = this.ctx.createStereoPanner
+      ? this.ctx.createStereoPanner()
+      : null;
+
+    osc.connect(gain);
+
+    if (pan) {
+      pan.pan.value = Math.max(
+        -0.9,
+        Math.min(0.9, (x / width) * 1.8 - 0.9)
+      );
+      gain.connect(pan);
+      pan.connect(this.master);
+    } else {
+      gain.connect(this.master);
+    }
+
+    this.voices++;
+    osc.onended = () => { this.voices--; };
+
+    osc.start(now);
+    osc.stop(now + 0.2);
+  }
 }
