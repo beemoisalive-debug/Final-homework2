@@ -3,12 +3,14 @@
 // 얼굴은 마우스를 바라보고, 가끔 깜빡인다.
 class Face {
   constructor(world, x, y, r) {
+    this.world = world;
     this.r = r;
     this.attracted = [];
     this.prevPosition = { x, y };
     this.velocity = { x: 0, y: 0 };
     this.tilt = 0;
-    this.pull = 0.007; // 인력 세기 (중력의 약 7배)
+    this.pull = 0.006;        // 떨어진 머리카락을 끌어당기는 세기
+    this.attractRange = 280;  // 이 거리 안에 있을 때만 끌어당긴다
 
     this.nextBlinkAt = 1200;
     this.blinkStarted = -1;
@@ -32,6 +34,11 @@ class Face {
     this.attracted.push(...bodies);
   }
 
+  removeAttracted(body) {
+    const i = this.attracted.indexOf(body);
+    if (i >= 0) this.attracted.splice(i, 1);
+  }
+
   moveTo(x, y) {
     Matter.Body.setPosition(this.body, { x, y });
   }
@@ -52,14 +59,18 @@ class Face {
   attract() {
     const cx = this.body.position.x;
     const cy = this.body.position.y;
+    const now = millis();
 
     for (const body of this.attracted) {
+      // 떨어진 직후에는 잠깐 인력을 무시해서 바닥까지 떨어질 수 있게 한다
+      if (body.plugin && now < body.plugin.ignoreUntil) continue;
+
       const dx = cx - body.position.x;
       const dy = cy - body.position.y;
       const distance = Math.hypot(dx, dy) || 1;
 
-      // 너무 멀면 힘을 주지 않는다 (화면 밖으로 날아간 침 방지)
-      if (distance > 620) continue;
+      // 너무 멀면 힘을 주지 않는다 (바닥에 쌓인 머리카락 유지)
+      if (distance > this.attractRange) continue;
 
       // 가까울수록 강하게 끌어당긴다
       const falloff = 100 / Math.max(distance, 70);
