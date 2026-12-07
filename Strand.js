@@ -70,7 +70,7 @@ class Strand {
     const sway = Math.sin(t * 0.0011 + this.phase) * this.swayAmp;
     const rx = restWx - cx;
     const ry = restWy - cy;
-    const rl = Math.hypot(rx, ry) || 1;
+    const rl = Math.sqrt(rx * rx + ry * ry) || 1;
     restWx += (-ry / rl) * sway;
     restWy += (rx / rl) * sway;
 
@@ -86,7 +86,7 @@ class Strand {
     // 머리카락 길이보다 멀어지지 않게 (끝이 뿌리 둘레를 맴돈다)
     const dx = this.tip.x - rootWx;
     const dy = this.tip.y - rootWy;
-    const dist = Math.hypot(dx, dy) || 1;
+    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
 
     if (dist > this.len) {
       const nx = dx / dist;

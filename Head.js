@@ -34,7 +34,7 @@ class Head {
 
   buildHair() {
     const r = this.r;
-    const count = 900;
+    const count = 5400;
     const bucketMap = new Map();
 
     for (let i = 0; i < count; i++) {
@@ -57,10 +57,20 @@ class Head {
       const weightLv = Math.floor(random(3));
       const key = `${shadeLv}-${alphaLv}-${weightLv}`;
 
+      const tones = [
+        [172, 150, 120],
+        [189, 167, 137],
+        [205, 184, 155],
+        [221, 202, 174],
+        [236, 221, 198]
+      ];
+
       if (!bucketMap.has(key)) {
+        const tone = tones[shadeLv];
+        const alpha = 90 + alphaLv * 45;
         bucketMap.set(key, {
-          shade: 38 + shadeLv * 13,
-          alpha: 90 + alphaLv * 45,
+          alpha,
+          color: `rgba(${tone[0]}, ${tone[1]}, ${tone[2]}, ${alpha / 255})`,
           weight: (1.05 + weightLv * 0.5) * (flyaway ? 0.9 : 1.0),
           strands: []
         });
@@ -87,10 +97,6 @@ class Head {
     this.buckets = [...bucketMap.values()].sort(
       (a, b) => b.weight - a.weight || a.alpha - b.alpha
     );
-
-    for (const b of this.buckets) {
-      b.color = `rgba(${b.shade}, ${b.shade - 3}, ${b.shade + 5}, ${b.alpha / 255})`;
-    }
   }
 
   update(t) {
@@ -250,9 +256,9 @@ class Head {
       -r * 0.12, -r * 0.2, r * 0.05,
       0, 0, r * 1.08
     );
-    g.addColorStop(0, '#3b3442');
-    g.addColorStop(0.55, '#211d26');
-    g.addColorStop(1, '#100e13');
+    g.addColorStop(0, '#c6a87f');
+    g.addColorStop(0.55, '#a98b62');
+    g.addColorStop(1, '#836847');
 
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -295,14 +301,14 @@ class Head {
 
     // 가마의 살갗이 살짝 보이는 느낌
     noStroke();
-    fill(220, 178, 150, 55);
+    fill(168, 141, 108, 70);
     ellipse(0, 0, 11, 9);
 
     // 소용돌이
     noFill();
     strokeWeight(1.3);
     for (let i = 0; i < 4; i++) {
-      stroke(140, 131, 146, 70 - i * 12);
+      stroke(246, 232, 209, 80 - i * 14);
       arc(0, 0, 13 + i * 8, 11 + i * 7, i * 1.2 + 0.4, i * 1.2 + 3.8);
     }
 
