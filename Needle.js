@@ -138,7 +138,31 @@ class Needle {
     const dy = b.position.y - this.face.position.y;
     const d = Math.hypot(dx, dy);
 
-    this.baseAngle = Math.atan2(dy, dx) - this.face.tilt;
+    // 다시 붙을 때는 머리카락이 자라는 범위(정수리~귀 아래)로만 붙인다.
+    // 얼굴 아래에서 올라온 가닥이 수염처럼 붙는 것을 막는다.
+    let a = Math.atan2(dy, dx) - this.face.tilt;
+    a = ((a % TWO_PI) + TWO_PI) % TWO_PI;
+
+    if (this.face.hairStart !== undefined) {
+      const start = this.face.hairStart;
+      const end = this.face.hairEnd;
+
+      if (a < start || a > end) {
+        const dStart = Math.abs(
+          Math.atan2(Math.sin(a - start), Math.cos(a - start))
+        );
+        const dEnd = Math.abs(
+          Math.atan2(Math.sin(a - end), Math.cos(a - end))
+        );
+
+        // 가장 가까운 귀 쪽 끝으로 붙이되, 한 곳에 뭉치지 않게 안쪽으로 흩뿌린다
+        a = dStart < dEnd
+          ? start + random(0, 0.55)
+          : end - random(0, 0.55);
+      }
+    }
+
+    this.baseAngle = a;
     this.innerGap = Math.max(-6, Math.min(26, d - this.face.r));
     this.layer = random(0.15, 0.9);
 

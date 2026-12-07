@@ -22,9 +22,18 @@ let sound;
 let dragging = false;
 let dragOffset = { x: 0, y: 0 };
 let lastDetachAt = 0;
+let shakeDir = null;
+let shakeFlips = 0;
+let lastReverseAt = 0;
 
 const NEEDLE_COUNT = 1000;
 const NEEDLE_CLUSTERS = 30;
+
+// 머리카락이 자라는 범위: 왼쪽 귀 아래 ~ 정수리 ~ 오른쪽 귀 아래
+// (p5의 PI 상수는 setup 이전에 없으므로 Math.PI를 쓴다)
+const HAIR_START = Math.PI + 0.18;
+const HAIR_SPAN = Math.PI - 0.36;
+const HAIR_END = HAIR_START + HAIR_SPAN;
 
 function setup() {
   createCanvas(800, 600);
@@ -53,6 +62,8 @@ function setup() {
 
   // 얼굴
   face = new Face(world, width / 2, height / 2, 100);
+  face.hairStart = HAIR_START;
+  face.hairEnd = HAIR_END;
 
   // 머리카락 1000가닥을 30개의 뭉치로 나눠 얼굴 둘레에 배치
   clusterAngles = [];
@@ -63,8 +74,8 @@ function setup() {
   let weightSum = 0;
 
   // 머리카락이 자라는 범위: 왼쪽 귀 아래 ~ 정수리 ~ 오른쪽 귀 아래
-  const hairStart = PI + 0.18;
-  const hairSpan = PI - 0.36;
+  const hairStart = HAIR_START;
+  const hairSpan = HAIR_SPAN;
 
   for (let c = 0; c < NEEDLE_CLUSTERS; c++) {
     const clusterAngle =
@@ -128,18 +139,41 @@ function draw() {
   drawDetachedNeedles();
   drawFur();
   face.draw();
+  drawFloor();
 
   drawHint();
   drawCursor();
 }
 
 // ------------------------------------------------------------------
-// 흔들기: 얼굴 속도가 빠르면 뒤쪽 뭉치부터 떨어진다
+// 흔들기: 얼굴을 앞뒤로 빠르게 흔들면 뒤쪽 뭉치부터 떨어진다
+// (한 번 크게 끄는 것만으로는 떨어지지 않고, 방향이 두 번 바뀌어야 한다)
 // ------------------------------------------------------------------
 function handleShake(now) {
   const speed = Math.hypot(face.velocity.x, face.velocity.y);
-  if (speed < 9) return;
-  if (now - lastDetachAt < 70) return;
+  if (speed < 8) return;
+
+  const dir = Math.atan2(face.velocity.y, face.velocity.x);
+
+  if (shakeDir !== null) {
+    const turn = Math.abs(
+      Math.atan2(Math.sin(dir - shakeDir), Math.cos(dir - shakeDir))
+    );
+
+    // 진행 방향이 크게 바뀌면 한 번 흔든 것으로 센다
+    if (turn > 2.0) {
+      if (now - lastReverseAt < 500) shakeFlips++;
+      else shakeFlips = 1;
+
+      lastReverseAt = now;
+    }
+  }
+
+  shakeDir = dir;
+
+  // 왕복 한 번(방향 전환 2회)마다 뭉치 하나가 떨어진다
+  if (shakeFlips < 2) return;
+  if (now - lastDetachAt < 140) return;
 
   // 얼굴이 움직이는 반대쪽(뒤처지는 쪽)
   const trailing = Math.atan2(-face.velocity.y, -face.velocity.x);
@@ -149,9 +183,10 @@ function handleShake(now) {
 
   detachCluster(first, now);
   lastDetachAt = now;
+  shakeFlips = 0;
 
   // 아주 세게 흔들면 한 뭉치 더
-  if (speed > 18) {
+  if (speed > 22) {
     const second = pickCluster(trailing, first);
     if (second >= 0) detachCluster(second, now);
   }
@@ -256,8 +291,8 @@ function dragFace() {
   if (!dragging) return;
 
   // 목표 지점으로 부드럽게 따라가게 해서 "묵직한 얼굴" 느낌을 준다
-  const targetX = constrain(mouseX + dragOffset.x, 60, width - 60);
-  const targetY = constrain(mouseY + dragOffset.y, 60, height - 60);
+  const targetX = constrain(mouseX + dragOffset.x, face.r, width - face.r);
+  const targetY = constrain(mouseY + dragOffset.y, face.r, height - face.r);
   const p = face.position;
 
   face.moveTo(
@@ -293,6 +328,13 @@ function drawHint() {
     width / 2,
     height - 26
   );
+}
+
+function drawFloor() {
+  // 아주 옅은 바닥선 — 떨어진 머리카락이 어디에 쌓이는지 보이게
+  noStroke();
+  fill(0, 0, 0, 14);
+  rect(0, height - 2, width, 2);
 }
 
 function drawCursor() {
