@@ -27,21 +27,27 @@ class Needle {
     // 미세한 흔들림 + 얼굴이 움직일 때 뒤로 처지는 느낌
     const sway = Math.sin(time * 0.0016 + this.phase) * 0.012;
     const drag = -this.face.velocity.x * 0.0016 * (0.6 + this.layer);
-    const a = this.baseAngle + sway + drag;
+    let a = this.baseAngle + sway + drag;
+
+    // 옆쪽 머리카락은 아래로 살짝 처지게 (정수리는 그대로)
+    const side = Math.sign(Math.cos(a));
+    const droop = Math.abs(Math.cos(a)) * 0.35;
+    a += side * droop;
 
     const r0 = this.face.r + this.innerGap;
     const r1 = r0 + this.length;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
 
-    // 바깥 레이어일수록 어둡고 얇게 -> 털뭉치의 깊이감
+    // 바깥 레이어일수록 연하고 얇게 -> 검은 머리카락의 깊이감
+    const shade = 22 + this.tint * 30;
     stroke(
-      205 + this.tint * 45,
-      228,
-      255,
-      105 + (1 - this.layer) * 115
+      shade,
+      shade - 3,
+      shade + 4,
+      95 + (1 - this.layer) * 140
     );
-    strokeWeight(1.6 + (1 - this.layer) * 0.7);
+    strokeWeight(1.5 + (1 - this.layer) * 0.7);
     line(ca * r0, sa * r0, ca * r1, sa * r1);
   }
 

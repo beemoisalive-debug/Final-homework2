@@ -82,27 +82,57 @@ class Face {
     translate(p.x, p.y);
     rotate(tilt);
 
-    this.drawAura();
     this.drawEars();
     this.drawHead();
+    this.drawHairCap();
     this.drawFeatures();
 
     pop();
   }
 
-  drawAura() {
+  // 흰 배경 위에서 얼굴이 떠 보이도록 아주 옅은 회색 그림자
+  drawShadow() {
+    const p = this.body.position;
     noStroke();
-    const r = this.r;
 
-    // 얼굴 뒤의 아주 옅은 빛무리
-    for (let i = 7; i >= 1; i--) {
-      fill(135, 195, 255, 3.5);
-      ellipse(0, 0, (r + i * 12) * 2, (r + i * 12) * 2);
+    for (let i = 8; i >= 1; i--) {
+      fill(35, 30, 26, 2.4);
+      ellipse(p.x, p.y + 10, (this.r + i * 9) * 2, (this.r + i * 9) * 2);
     }
 
-    // 바닥 그림자 느낌
-    fill(0, 0, 0, 22);
-    ellipse(0, 14, r * 2.12, r * 2.02);
+    fill(0, 0, 0, 10);
+    ellipse(p.x, p.y + this.r + 6, this.r * 1.7, 20);
+  }
+
+  // 이마 위쪽을 덮는 머리카락 덩어리 (헤어라인)
+  drawHairCap() {
+    const r = this.r;
+    const ctx = drawingContext;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.clip();
+
+    ctx.fillStyle = '#1d1a1e';
+    ctx.beginPath();
+    ctx.moveTo(-r - 2, -r - 2);
+    ctx.lineTo(r + 2, -r - 2);
+    ctx.lineTo(r + 2, -r * 0.48);
+    ctx.bezierCurveTo(
+      r * 0.62, -r * 0.54,
+      r * 0.34, -r * 0.47,
+      0, -r * 0.55
+    );
+    ctx.bezierCurveTo(
+      -r * 0.34, -r * 0.63,
+      -r * 0.62, -r * 0.50,
+      -r - 2, -r * 0.48
+    );
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
   }
 
   drawEars() {

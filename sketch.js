@@ -5,9 +5,9 @@
 // - 마우스로 얼굴 잡아끌기
 //
 // 2단계: 긴 침 1000개
-// - 얇고 긴 사각형 바디 1000개
-// - 얼굴의 인력으로 끌려와 얼굴 둘레에 털뭉치처럼 붙는다
-// - 얼굴은 침 위에 그려서 침이 얼굴을 덮지 않게 한다
+// - 얼굴 둘레에 뭉치(cluster) 단위로 붙어 있는 긴 선 1000개
+// - 얼굴을 움직이면 침도 같이 따라오고, 살짝 흔들린다
+// - 붙어 있을 때는 물리 바디를 만들지 않아서 60fps 유지
 
 let engine;
 let world;
@@ -18,12 +18,13 @@ let dragging = false;
 let dragOffset = { x: 0, y: 0 };
 
 const NEEDLE_COUNT = 1000;
+const NEEDLE_CLUSTERS = 30;
 
 function setup() {
   createCanvas(800, 600);
   pixelDensity(1);
 
-  // Matter 엔진 (중력은 켜 둔다 — 3단계에서 침이 떨어져야 하니까)
+  // Matter 엔진 (3단계에서 떨어진 침의 낙하/충돌에 사용)
   engine = Matter.Engine.create();
   world = engine.world;
   engine.gravity.y = 1;
@@ -47,48 +48,86 @@ function setup() {
   // 얼굴
   face = new Face(world, width / 2, height / 2, 100);
 
-  // 긴 침 1000개: 화면 전체에 흩뿌린 뒤 인력으로 끌어온다
-  for (let i = 0; i < NEEDLE_COUNT; i++) {
-    let x, y, tries = 0;
-    do {
-      x = random(60, width - 60);
-      y = random(60, height - 60);
-      tries++;
-    } while (dist(x, y, face.position.x, face.position.y) < face.r + 30 && tries < 100);
+  // 긴 침 1000개를 30개의 뭉치로 나눠 얼굴 둘레에 배치.
+  // 뭉치마다 개수/길이/방향을 다르게 해서 불규칙한 털뭉치를 만든다.
+  const clusterAngles = [];
+  const clusterWeights = [];
+  const clusterScales = [];
+  let weightSum = 0;
 
-    needles.push(new Needle(world, x, y, random(TWO_PI)));
+  // 머리카락이 자라는 범위: 왼쪽 귀 아래 ~ 정수리 ~ 오른쪽 귀 아래
+  const hairStart = PI + 0.18;
+  const hairSpan = PI - 0.36;
+
+  for (let c = 0; c < NEEDLE_CLUSTERS; c++) {
+    const clusterAngle =
+      hairStart +
+      (c / (NEEDLE_CLUSTERS - 1)) * hairSpan +
+      random(-0.06, 0.06);
+    clusterAngles.push(clusterAngle);
+
+    // 정수리 쪽은 길고, 귀 쪽은 살짝 짧게
+    const topness = (1 - Math.sin(clusterAngle)) * 0.5;
+
+    const w = random(0.45, 2.2);
+    clusterWeights.push(w);
+    weightSum += w;
+
+    clusterScales.push(
+      (0.82 + 0.3 * topness) * random(0.85, 1.15)
+    );
   }
 
-  face.addAttracted(needles.map(n => n.body));
+  for (let i = 0; i < NEEDLE_COUNT; i++) {
+    // 뭉치별 가중치로 침을 배분한다 (어떤 뭉치는 빽빽하고, 어떤 뭉치는 성기게)
+    let pick = random(weightSum);
+    let cluster = 0;
+    while (pick > clusterWeights[cluster] && cluster < NEEDLE_CLUSTERS - 1) {
+      pick -= clusterWeights[cluster];
+      cluster++;
+    }
 
-  // 인력은 렌더 프레임이 아니라 물리 업데이트마다 적용한다
-  Matter.Events.on(engine, 'beforeUpdate', () => face.attract());
+    const angle = clusterAngles[cluster] + randomGaussian() * 0.06;
 
-  // 첫 화면부터 어느 정도 붙어 있도록 미리 시뮬레이션
-  for (let i = 0; i < 120; i++) {
-    Matter.Engine.update(engine, 1000 / 60);
+    // 안쪽에 더 많이 몰리도록 layer 분포를 치우치게
+    const layer = pow(random(1), 1.5);
+
+    const needle = new Needle(face, angle, layer);
+    needle.length *= clusterScales[cluster];
+    needles.push(needle);
   }
 
   Matter.Runner.run(engine);
 }
 
 function draw() {
-  background(18, 20, 24);
+  background(255);
 
   dragFace();
   face.updateMotion();
 
-  drawWalls();
-
-  // 침을 먼저 그리고, 얼굴을 그 위에 올린다
-  for (const needle of needles) {
-    needle.draw();
-  }
+  face.drawShadow();
+  drawFur();
   face.draw();
 
   drawHint();
   drawCursor();
-  drawFps();
+}
+
+// 얼굴 중심을 원점으로 하는 좌표계에서 침을 그린다.
+// 그래서 얼굴이 기울면 침도 같이 기운다.
+function drawFur() {
+  const now = millis();
+
+  push();
+  translate(face.position.x, face.position.y);
+  rotate(face.tilt);
+
+  for (const needle of needles) {
+    if (needle.attached) needle.drawAttached(now);
+  }
+
+  pop();
 }
 
 function dragFace() {
@@ -120,32 +159,21 @@ function mouseReleased() {
 }
 
 function drawWalls() {
-  noStroke();
-  fill(36, 40, 48);
-  rect(0, height - 6, width, 6);
-  rect(0, 0, 6, height);
-  rect(width - 6, 0, 6, height);
+  // 흰 배경에서는 벽을 그리지 않는다.
+  // (물리 벽은 3단계의 충돌/사운드를 위해 그대로 살아 있음)
 }
 
 function drawHint() {
   noStroke();
-  fill(150, 160, 175, 170);
+  fill(105, 100, 95, 170);
   textAlign(CENTER, CENTER);
   textSize(14);
   text('얼굴을 마우스로 잡아끌어 봐', width / 2, height - 26);
 }
 
-function drawFps() {
-  noStroke();
-  fill(120, 130, 145, 160);
-  textAlign(LEFT, TOP);
-  textSize(12);
-  text('fps ' + nf(frameRate(), 3, 1) + '  /  needles ' + needles.length, 12, 10);
-}
-
 function drawCursor() {
   noFill();
-  stroke(255, 80, 200, 160);
+  stroke(0, 0, 0, 55);
   strokeWeight(1.5);
   circle(mouseX, mouseY, 16);
 }
