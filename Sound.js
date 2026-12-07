@@ -1,5 +1,5 @@
-// 벽 충돌음을 담당하는 아주 작은 Web Audio 엔진.
-// 민들레 홀씨가 벽에 닿으면 여린 유리 같은 소리가 난다.
+// 다시 민들레에 붙을 때 나는 소리를 담당하는 아주 작은 Web Audio 엔진.
+// 홀씨가 하나씩 돌아와 붙을 때 여린 유리 같은 소리가 난다.
 class SoundEngine {
   constructor() {
     this.ctx = null;
@@ -31,15 +31,12 @@ class SoundEngine {
     }
   }
 
-  playWallHit(body) {
+  playAttach(x, y) {
     if (!this.ctx || this.ctx.state !== 'running') return;
 
-    const speed = Math.hypot(body.velocity.x, body.velocity.y);
-    if (speed < 0.7) return;
-
     const now = this.ctx.currentTime;
-    if (now - this.lastPlay < 0.035) return;
-    if (this.voices > 11) return;
+    if (now - this.lastPlay < 0.045) return;
+    if (this.voices > 6) return;
 
     this.lastPlay = now;
 
@@ -48,14 +45,16 @@ class SoundEngine {
     const gain = this.ctx.createGain();
 
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, now);
+    // 살짝 위로 미끄러지며 붙는 느낌
+    osc.frequency.setValueAtTime(freq * 0.98, now);
+    osc.frequency.exponentialRampToValueAtTime(freq, now + 0.06);
 
-    const volume = Math.min(0.11, 0.018 + speed * 0.012);
+    const volume = 0.04 + Math.random() * 0.02;
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.008);
     gain.gain.exponentialRampToValueAtTime(
       0.0001,
-      now + 0.14 + Math.random() * 0.24
+      now + 0.22 + Math.random() * 0.22
     );
 
     const pan = this.ctx.createStereoPanner
@@ -67,7 +66,7 @@ class SoundEngine {
     if (pan) {
       pan.pan.value = Math.max(
         -0.8,
-        Math.min(0.8, (body.position.x / width) * 1.6 - 0.8)
+        Math.min(0.8, (x / width) * 1.6 - 0.8)
       );
       gain.connect(pan);
       pan.connect(this.master);

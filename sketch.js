@@ -5,8 +5,8 @@
 //
 // 흔들기 / 낙하 / 소리 / 재부착
 // - 민들레를 앞뒤로 세게 흔들면 홀씨가 흩날린다
-// - 떨어진 홀씨는 천천히 떠내려가고, 벽에 부딪히면 소리가 난다
-// - 잠시 뒤 자석처럼 민들레 쪽으로 끌려와 다시 붙는다
+// - 떨어진 홀씨는 천천히 떠내려간다
+// - 잠시 뒤 자석처럼 민들레 쪽으로 끌려와 다시 붙고, 그때 소리가 난다
 
 let engine;
 let world;
@@ -65,9 +65,6 @@ function setup() {
 
   // 떨어진 홀씨를 민들레 쪽으로 끌어당긴다
   Matter.Events.on(engine, 'beforeUpdate', () => dandelion.attract());
-
-  // 홀씨가 벽에 부딪히면 소리
-  Matter.Events.on(engine, 'collisionStart', handleCollision);
 
   Matter.Runner.run(engine);
 }
@@ -192,20 +189,9 @@ function updateReattach(now) {
 }
 
 // ------------------------------------------------------------------
-// 벽 충돌 -> 소리
+// 벽 충돌은 소리 없이 물리적으로만 처리된다.
+// 소리는 홀씨가 다시 민들레에 붙을 때 Seed.reattach()에서 난다.
 // ------------------------------------------------------------------
-function handleCollision(event) {
-  for (const pair of event.pairs) {
-    const a = pair.bodyA;
-    const b = pair.bodyB;
-
-    if (a.label === 'seed' && b.label === 'wall') {
-      sound.playWallHit(a);
-    } else if (b.label === 'seed' && a.label === 'wall') {
-      sound.playWallHit(b);
-    }
-  }
-}
 
 // ------------------------------------------------------------------
 // 그리기
@@ -315,7 +301,7 @@ function drawHint() {
   textAlign(CENTER, CENTER);
   textSize(14);
   text(
-    '민들레를 흔들면 홀씨가 날아가 · 잠시 뒤 자석처럼 다시 붙어',
+    '민들레를 흔들면 홀씨가 날아가 · 다시 붙을 때 소리가 나',
     width / 2,
     height - 26
   );

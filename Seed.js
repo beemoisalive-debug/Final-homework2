@@ -161,6 +161,11 @@ class Seed {
     this.dandelion.removeAttracted(b);
     Matter.Composite.remove(this.dandelion.world, b);
 
+    // 다시 붙는 순간 소리
+    if (typeof sound !== 'undefined' && sound) {
+      sound.playAttach(b.position.x, b.position.y);
+    }
+
     this.body = null;
     this.attached = true;
   }
