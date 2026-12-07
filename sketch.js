@@ -1,10 +1,10 @@
 // 민들레
-// - 800 x 600, 어두운 화면에 떠 있는 민들레
+// - 800 x 600, 어두운 화면에 바닥을 딛고 선 민들레
 // - 솜털(홀씨) 520개가 둥글게 붙어 있다
-// - 마우스로 민들레를 잡아끌 수 있다
+// - 줄기 밑동은 바닥에 고정, 머리만 마우스로 흔들 수 있다
 //
 // 흔들기 / 낙하 / 소리 / 재부착
-// - 민들레를 앞뒤로 세게 흔들면 홀씨가 흩날린다
+// - 머리를 앞뒤로 세게 흔들면 홀씨가 흩날린다
 // - 떨어진 홀씨는 천천히 떠내려간다
 // - 잠시 뒤 자석처럼 민들레 쪽으로 끌려와 다시 붙고, 그때 소리가 난다
 
@@ -16,7 +16,6 @@ let seeds = [];
 let sound;
 
 let dragging = false;
-let dragOffset = { x: 0, y: 0 };
 let lastDetachAt = 0;
 let shakeDir = null;
 let shakeFlips = 0;
@@ -50,8 +49,12 @@ function setup() {
   ];
   Matter.Composite.add(world, walls);
 
-  // 민들레
-  dandelion = new Dandelion(world, width / 2, 272, HEAD_R);
+  // 민들레 (머리는 중앙 위, 줄기 밑동은 바닥에 고정)
+  dandelion = new Dandelion(
+    world,
+    width / 2, 272, HEAD_R,
+    width / 2, height - 8
+  );
 
   // 홀씨를 둥글게 배치
   seeds = [];
@@ -75,6 +78,7 @@ function draw() {
   const now = millis();
 
   dragDandelion();
+  dandelion.updateSwing(now, dragging);
   dandelion.updateMotion();
 
   handleShake(now);
@@ -82,12 +86,9 @@ function draw() {
 
   dandelion.drawGlow();
 
-  // 줄기 (솜털 뒤에)
-  push();
-  translate(dandelion.position.x, dandelion.position.y);
-  rotate(dandelion.tilt);
+  // 바닥에 뿌리내린 잎과 줄기
+  dandelion.drawLeaves(now);
   dandelion.drawStem(now);
-  pop();
 
   drawDetachedSeeds(now);
 
@@ -250,23 +251,7 @@ function drawFluff(now) {
 // ------------------------------------------------------------------
 function dragDandelion() {
   if (!dragging) return;
-
-  const targetX = constrain(
-    mouseX + dragOffset.x,
-    dandelion.r + 12,
-    width - dandelion.r - 12
-  );
-  const targetY = constrain(
-    mouseY + dragOffset.y,
-    dandelion.r + 12,
-    height - dandelion.r - 12
-  );
-
-  const p = dandelion.position;
-  dandelion.moveTo(
-    p.x + (targetX - p.x) * 0.4,
-    p.y + (targetY - p.y) * 0.4
-  );
+  dandelion.dragTo(mouseX, mouseY, 0.4);
 }
 
 function mousePressed() {
@@ -278,7 +263,13 @@ function mousePressed() {
   const p = dandelion.position;
   if (dist(mouseX, mouseY, p.x, p.y) < dandelion.r + 25) {
     dragging = true;
-    dragOffset = { x: p.x - mouseX, y: p.y - mouseY };
+
+    // 잡은 지점이 튀지 않게 각도 오프셋을 기억한다
+    const a = Math.atan2(
+      mouseX - dandelion.rootX,
+      dandelion.rootY - mouseY
+    );
+    dandelion.grabOffset = dandelion.angle - a;
   }
 }
 
@@ -297,13 +288,13 @@ function drawFloor() {
 
 function drawHint() {
   noStroke();
-  fill(235, 238, 230, 95);
+  fill(235, 238, 230, 80);
   textAlign(CENTER, CENTER);
-  textSize(14);
+  textSize(13);
   text(
     '민들레를 흔들면 홀씨가 날아가 · 다시 붙을 때 소리가 나',
     width / 2,
-    height - 26
+    26
   );
 }
 

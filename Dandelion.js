@@ -1,9 +1,19 @@
-// 화면에 떠 있는 민들레.
-// 물리적으로는 작은 원형 정적 바디라서, 떨어진 홀씨를 자석처럼 끌어당긴다.
+// 바닥에 뿌리내린 민들레.
+// 줄기 밑동(root)은 바닥에 고정되어 있고, 머리만 줄기 길이만큼 원호를 그리며 흔들린다.
+// 물리적으로는 머리 위치의 작은 원형 정적 바디라서, 떨어진 홀씨를 자석처럼 끌어당긴다.
 class Dandelion {
-  constructor(world, x, y, r) {
+  constructor(world, x, y, r, rootX, rootY) {
     this.world = world;
     this.r = r;
+
+    this.rootX = rootX;
+    this.rootY = rootY;
+    this.stemLength = Math.hypot(x - rootX, y - rootY);
+
+    this.angle = Math.atan2(x - rootX, rootY - y); // 0 = 곧게 위
+    this.angularVelocity = 0;
+    this.grabOffset = 0;
+    this.maxAngle = 1.2;
 
     this.attracted = [];
     this.prevPosition = { x, y };
@@ -30,6 +40,59 @@ class Dandelion {
     Matter.Body.setPosition(this.body, { x, y });
   }
 
+  // 현재 각도에 맞춰 머리 위치를 줄기 원호 위에 둔다.
+  setHeadFromAngle() {
+    this.moveTo(
+      this.rootX + Math.sin(this.angle) * this.stemLength,
+      this.rootY - Math.cos(this.angle) * this.stemLength
+    );
+  }
+
+  // 마우스로 머리를 끌 때: 마우스 방향으로 각도를 부드럽게 움직인다.
+  dragTo(mx, my, k) {
+    const mouseAngle = Math.atan2(mx - this.rootX, this.rootY - my);
+    const target = constrain(
+      mouseAngle + this.grabOffset,
+      -this.maxAngle,
+      this.maxAngle
+    );
+
+    const prev = this.angle;
+    this.angle += (target - this.angle) * k;
+    this.angularVelocity = this.angle - prev;
+
+    this.setHeadFromAngle();
+  }
+
+  // 놓았을 때: 줄기가 감쇠 진동하며 제자리로 돌아온다.
+  updateSwing(now, isDragging) {
+    if (isDragging) return;
+
+    this.angularVelocity += -0.006 * this.angle;
+    this.angularVelocity *= 0.985;
+
+    const next = this.angle + this.angularVelocity;
+
+    if (next > this.maxAngle || next < -this.maxAngle) {
+      // 너무 크게 휘면 살짝 튕겨 돌아온다
+      this.angle = constrain(next, -this.maxAngle, this.maxAngle);
+      this.angularVelocity *= -0.2;
+    } else {
+      this.angle = next;
+    }
+
+    // 거의 멈췄을 때는 아주 미세한 바람에 흔들리게
+    if (
+      Math.abs(this.angle) < 0.012 &&
+      Math.abs(this.angularVelocity) < 0.0015
+    ) {
+      this.angle = Math.sin(now * 0.0009) * 0.01;
+      this.angularVelocity = 0;
+    }
+
+    this.setHeadFromAngle();
+  }
+
   // 한 프레임 동안 얼마나 움직였는지 (흔들기 감지 + 솜털 처짐)
   updateMotion() {
     const p = this.body.position;
@@ -40,7 +103,6 @@ class Dandelion {
     };
     this.prevPosition = { x: p.x, y: p.y };
 
-    // 옆으로 빠르게 움직이면 머리가 살짝 기운다
     const target = constrain(this.velocity.x * 0.012, -0.18, 0.18);
     this.tilt += (target - this.tilt) * 0.08;
   }
@@ -113,37 +175,54 @@ class Dandelion {
     ctx.restore();
   }
 
-  // 줄기와 잎 (머리 중심을 원점으로 하는 좌표계에서 호출)
+  // 바닥에 뻗은 잎
+  drawLeaves(time) {
+    const sway = Math.sin(time * 0.0008) * 3;
+    const rx = this.rootX;
+    const ry = this.rootY;
+
+    noStroke();
+    fill(132, 148, 110, 210);
+    beginShape();
+    vertex(rx, ry - 2);
+    bezierVertex(rx + 30, ry - 26 + sway, rx + 80, ry - 20 + sway, rx + 94, ry - 2);
+    bezierVertex(rx + 62, ry + 10, rx + 24, ry + 8, rx, ry - 2);
+    endShape(CLOSE);
+
+    fill(142, 158, 118, 220);
+    beginShape();
+    vertex(rx, ry - 2);
+    bezierVertex(rx - 26, ry - 22 - sway, rx - 72, ry - 16 - sway, rx - 86, ry - 2);
+    bezierVertex(rx - 56, ry + 10, rx - 20, ry + 8, rx, ry - 2);
+    endShape(CLOSE);
+
+    fill(150, 165, 126, 200);
+    beginShape();
+    vertex(rx - 4, ry - 1);
+    bezierVertex(rx - 2, ry - 34, rx + 6, ry - 42, rx + 10, ry - 2);
+    endShape(CLOSE);
+  }
+
+  // 밑동(바닥)에서 머리까지 이어지는 줄기
   drawStem(time) {
-    const sway = Math.sin(time * 0.0009) * 7 - this.tilt * 90;
+    const hx = this.body.position.x;
+    const hy = this.body.position.y;
+    const bend = Math.sin(time * 0.0009) * 4;
     const ctx = drawingContext;
 
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(0, 8);
-    ctx.bezierCurveTo(sway * 0.15, 55, sway * 0.65, 108, sway + 16, 158);
+    ctx.moveTo(hx, hy);
+    ctx.bezierCurveTo(
+      hx + bend * 0.3, hy + this.stemLength * 0.35,
+      this.rootX + bend * 0.6, this.rootY - this.stemLength * 0.35,
+      this.rootX, this.rootY
+    );
     ctx.strokeStyle = 'rgba(158, 172, 132, 0.9)';
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.4;
     ctx.lineCap = 'round';
     ctx.stroke();
     ctx.restore();
-
-    // 잎 두 장
-    const lx1 = sway * 0.6 + 10;
-    noStroke();
-    fill(142, 157, 118, 220);
-    beginShape();
-    vertex(lx1, 128);
-    bezierVertex(lx1 + 20, 112, lx1 + 44, 114, lx1 + 50, 121);
-    bezierVertex(lx1 + 32, 136, lx1 + 10, 139, lx1, 128);
-    endShape(CLOSE);
-
-    const lx2 = sway * 0.8 + 13;
-    beginShape();
-    vertex(lx2, 146);
-    bezierVertex(lx2 - 22, 133, lx2 - 42, 136, lx2 - 46, 143);
-    bezierVertex(lx2 - 28, 156, lx2 - 9, 156, lx2, 146);
-    endShape(CLOSE);
   }
 
   // 솜털이 모여 있는 중심(꽃받침)
