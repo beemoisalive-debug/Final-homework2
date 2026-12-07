@@ -1,5 +1,5 @@
 // 벽 충돌음을 담당하는 아주 작은 Web Audio 엔진.
-// p5.sound는 로컬 미리보기에서 초기화가 멈추는 문제가 있어서 직접 만들었다.
+// 민들레 홀씨가 벽에 닿으면 여린 유리 같은 소리가 난다.
 class SoundEngine {
   constructor() {
     this.ctx = null;
@@ -7,10 +7,10 @@ class SoundEngine {
     this.lastPlay = 0;
     this.voices = 0;
 
-    // Confetti 예제처럼 펜타토닉 계열의 음을 랜덤으로 사용
+    // 높은 펜타토닉 계열의 음을 랜덤으로 사용
     this.scale = [
-      130.81, 146.83, 164.81, 196.00, 220.00,
-      261.63, 293.66, 329.63, 392.00, 440.00, 523.25
+      440.00, 523.25, 587.33, 659.25, 783.99,
+      880.00, 1046.50, 1174.66, 1318.51, 1567.98, 1760.00
     ];
   }
 
@@ -22,7 +22,7 @@ class SoundEngine {
 
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.45;
+      this.master.gain.value = 0.5;
       this.master.connect(this.ctx.destination);
     }
 
@@ -35,11 +35,11 @@ class SoundEngine {
     if (!this.ctx || this.ctx.state !== 'running') return;
 
     const speed = Math.hypot(body.velocity.x, body.velocity.y);
-    if (speed < 1.2) return;
+    if (speed < 0.7) return;
 
     const now = this.ctx.currentTime;
-    if (now - this.lastPlay < 0.04) return; // 너무 많은 소리가 겹치지 않게
-    if (this.voices > 9) return;
+    if (now - this.lastPlay < 0.035) return;
+    if (this.voices > 11) return;
 
     this.lastPlay = now;
 
@@ -47,15 +47,15 @@ class SoundEngine {
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
 
-    osc.type = 'triangle';
+    osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, now);
 
-    const volume = Math.min(0.14, 0.025 + speed * 0.007);
+    const volume = Math.min(0.11, 0.018 + speed * 0.012);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.005);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.006);
     gain.gain.exponentialRampToValueAtTime(
       0.0001,
-      now + 0.18 + Math.random() * 0.22
+      now + 0.14 + Math.random() * 0.24
     );
 
     const pan = this.ctx.createStereoPanner
