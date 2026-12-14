@@ -192,7 +192,7 @@ class Head {
     }
 
     // 양쪽 어깨/팔
-    fill(88, 102, 114);
+    fill(132, 43, 43);
     push();
     rotate(-0.2);
     ellipse(-this.r * 1.2, this.r * 0.12, this.r * 1.05, this.r * 1.4);
@@ -203,12 +203,12 @@ class Head {
     pop();
 
     // 몸통
-    fill(101, 116, 128);
+    fill(156, 52, 52);
     ellipse(0, 0, this.r * 3.15, this.r * 2.0);
 
     // 어깨 솔기
     noFill();
-    stroke(55, 66, 78, 55);
+    stroke(92, 27, 27, 90);
     strokeWeight(2.2);
     arc(-this.r * 1.15, this.r * 0.1, this.r * 1.5, this.r * 1.6, -1.0, 0.9);
     arc(this.r * 1.15, this.r * 0.1, this.r * 1.5, this.r * 1.6, Math.PI - 0.9, Math.PI + 1.0);
