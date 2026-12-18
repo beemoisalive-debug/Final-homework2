@@ -4,7 +4,7 @@
 let head;
 let floorImg;
 let hintAlpha = 1;
-let sweats = [];
+let sweatSystem;
 let sweatAccum = 0;
 let sweatSound;
 let pointerInside = false;
@@ -16,6 +16,12 @@ function setup() {
   textFont('"Apple SD Gothic Neo", "Noto Sans KR", sans-serif');
   buildScene();
   sweatSound = new SoundEngine();
+
+  // 땀도 ParticleSystem으로 관리한다. 벽에 닿아 사라질 때 소리를 낸다.
+  sweatSystem = new ParticleSystem();
+  sweatSystem.onRemove = (s) => {
+    sweatSound.playDrop(s.pos.x, s.pos.y, s.speed);
+  };
 
   document.documentElement.addEventListener('mouseleave', () => {
     pointerInside = false;
@@ -143,24 +149,17 @@ function spawnSweat() {
     const vx = head.vel.x * 0.75 + Math.cos(a) * out + random(-1.5, 1.5);
     const vy = head.vel.y * 0.75 + Math.sin(a) * out + random(-1.5, 1.5);
 
-    sweats.push(new Sweat(x, y, vx, vy, random(2.6, 4.8)));
+    sweatSystem.add(new Sweat(x, y, vx, vy, random(2.6, 4.8)));
 
-    if (sweats.length > 240) sweats.shift();
+    if (sweatSystem.particles.length > 240) sweatSystem.particles.shift();
   }
 }
 
 function updateSweat() {
-  for (let i = sweats.length - 1; i >= 0; i--) {
-    const s = sweats[i];
-
-    // 벽에 닿으면 소리와 함께 사라진다
-    if (s.update()) {
-      sweatSound.playDrop(s.x, s.y, s.speed);
-      sweats.splice(i, 1);
-    }
-  }
+  // 벽에 닿은 땀은 ParticleSystem이 지우고, onRemove에서 소리를 낸다
+  sweatSystem.update();
 }
 
 function drawSweat() {
-  for (const s of sweats) s.draw();
+  sweatSystem.draw();
 }

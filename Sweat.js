@@ -1,33 +1,35 @@
-// 땀방울 파티클.
+// 땀방울도 머리카락과 같은 Particle이다.
 // 머리를 흔들면 사방으로 튀어 나가고,
 // 화면 가장자리(벽)에 닿으면 소리와 함께 사라진다.
 
-class Sweat {
+class Sweat extends Particle {
   constructor(x, y, vx, vy, size) {
-    this.x = x;
-    this.y = y;
-    this.vx = vx;
-    this.vy = vy;
+    super(x, y);
+    this.vel.set(vx, vy);
     this.size = size;
     this.angle = Math.atan2(vy, vx);
     this.speed = Math.sqrt(vx * vx + vy * vy);
   }
 
-  // 벽에 닿으면 true
+  // 벽에 닿으면 true를 돌려준다. ParticleSystem이 이 값을 보고 지운다.
   update() {
-    this.vx *= 0.997;
-    this.vy *= 0.997;
-    this.x += this.vx;
-    this.y += this.vy;
-    this.angle = Math.atan2(this.vy, this.vx);
-    this.speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+    this.vel.mult(0.997);
+    super.update();
 
-    return this.x < 0 || this.x > width || this.y < 0 || this.y > height;
+    this.angle = Math.atan2(this.vel.y, this.vel.x);
+    this.speed = this.vel.mag();
+
+    return (
+      this.pos.x < 0 ||
+      this.pos.x > width ||
+      this.pos.y < 0 ||
+      this.pos.y > height
+    );
   }
 
   draw() {
     push();
-    translate(this.x, this.y);
+    translate(this.pos.x, this.pos.y);
     rotate(this.angle);
     noStroke();
 

@@ -1,51 +1,50 @@
 // 하늘에서 내려다본 머리카락 한 가닥.
 //
-// 뿌리는 가마(정수리) 근처에 고정되고, 끝점만 물리적으로 움직인다.
-// 끝점은 "머리를 따라간 자리"를 향해 스프링으로 돌아오지만,
+// Strand도 Particle이다. 끝점(pos)이 입자처럼 움직이고,
+// 뿌리는 가마 근처에 고정되어 있다.
+// 끝점은 "머리를 따라간 자리"를 향해 스프링 힘을 받는다.
 // 머리를 흔들면 관성 때문에 늦게 따라오면서 머리카락이 크게 휘어진다.
 
-class Strand {
-  constructor(head, angle, rootDist, tipDist, swirl, bow, stiffness, damping, phase, swayAmp) {
-    this.head = head;
-    this.stiffness = stiffness;
-    this.damping = damping;
-    this.phase = phase;
-    this.swayAmp = swayAmp;
-
+class Strand extends Particle {
+  constructor(head, opt) {
     const whorl = head.whorl;
 
     // 뿌리: 가마 주변. 끝보다 살짝 뒤쪽 각도에서 시작해 소용돌이를 만든다.
-    const rootAng = angle - swirl;
-    this.root = {
-      x: whorl.x + Math.cos(rootAng) * rootDist,
-      y: whorl.y + Math.sin(rootAng) * rootDist
+    const rootAng = opt.angle - opt.swirl;
+    const root = {
+      x: whorl.x + Math.cos(rootAng) * opt.rootDist,
+      y: whorl.y + Math.sin(rootAng) * opt.rootDist
     };
 
     // 끝: 머리 바깥쪽
-    this.restTip = {
-      x: Math.cos(angle) * tipDist,
-      y: Math.sin(angle) * tipDist
+    const restTip = {
+      x: Math.cos(opt.angle) * opt.tipDist,
+      y: Math.sin(opt.angle) * opt.tipDist
     };
+
+    super(head.pos.x + restTip.x, head.pos.y + restTip.y);
+
+    this.head = head;
+    this.root = root;
+    this.restTip = restTip;
+    this.stiffness = opt.stiffness;
+    this.damping = opt.damping;
+    this.phase = opt.phase;
+    this.swayAmp = opt.swayAmp;
+    this.color = opt.color;
+    this.weight = opt.weight;
 
     // 뿌리 -> 끝을 잇는 부드러운 곡선의 제어점
-    const dx = this.restTip.x - this.root.x;
-    const dy = this.restTip.y - this.root.y;
+    const dx = restTip.x - root.x;
+    const dy = restTip.y - root.y;
     const d = Math.hypot(dx, dy) || 1;
-    const mx = (this.root.x + this.restTip.x) * 0.5;
-    const my = (this.root.y + this.restTip.y) * 0.5;
+    const mx = (root.x + restTip.x) * 0.5;
+    const my = (root.y + restTip.y) * 0.5;
     this.ctrl = {
-      x: mx + (-dy / d) * bow * d,
-      y: my + (dx / d) * bow * d
+      x: mx + (-dy / d) * opt.bow * d,
+      y: my + (dx / d) * opt.bow * d
     };
-
     this.len = d;
-
-    // 끝점의 현재 위치/속도 (월드 좌표)
-    this.tip = {
-      x: head.pos.x + this.restTip.x,
-      y: head.pos.y + this.restTip.y
-    };
-    this.vel = { x: 0, y: 0 };
 
     // 그리기용 월드 좌표 캐시
     this.rootW = { x: 0, y: 0 };
@@ -59,7 +58,7 @@ class Strand {
     const ca = h.cosA;
     const sa = h.sinA;
 
-    // 뿌리와 목표 끝점을 머리 회전에 맞춰 월드로 변환
+    // 뿌리와 목표 끝점을 머리 회전에 맞춰 월드 좌표로 바꾼다
     const rootWx = cx + this.root.x * ca - this.root.y * sa;
     const rootWy = cy + this.root.x * sa + this.root.y * ca;
 
@@ -74,25 +73,25 @@ class Strand {
     restWx += (-ry / rl) * sway;
     restWy += (rx / rl) * sway;
 
-    // 스프링-감쇠: 목표점을 향해 돌아오되 관성으로 늦게 따라온다
-    this.vel.x += (restWx - this.tip.x) * this.stiffness;
-    this.vel.y += (restWy - this.tip.y) * this.stiffness;
-    this.vel.x *= this.damping;
-    this.vel.y *= this.damping;
+    // 목표점을 향하는 스프링 힘
+    const force = createVector(restWx - this.pos.x, restWy - this.pos.y);
+    force.mult(this.stiffness);
+    this.applyForce(force);
 
-    this.tip.x += this.vel.x;
-    this.tip.y += this.vel.y;
+    // 감쇠를 곱한 뒤 Particle.update()로 적분한다
+    this.vel.mult(this.damping);
+    super.update();
 
     // 머리카락 길이보다 멀어지지 않게 (끝이 뿌리 둘레를 맴돈다)
-    const dx = this.tip.x - rootWx;
-    const dy = this.tip.y - rootWy;
+    const dx = this.pos.x - rootWx;
+    const dy = this.pos.y - rootWy;
     const dist = Math.sqrt(dx * dx + dy * dy) || 1;
 
     if (dist > this.len) {
       const nx = dx / dist;
       const ny = dy / dist;
-      this.tip.x = rootWx + nx * this.len;
-      this.tip.y = rootWy + ny * this.len;
+      this.pos.x = rootWx + nx * this.len;
+      this.pos.y = rootWy + ny * this.len;
 
       const vn = this.vel.x * nx + this.vel.y * ny;
       if (vn > 0) {
@@ -107,8 +106,14 @@ class Strand {
     this.ctrlW.y = cy + this.ctrl.x * sa + this.ctrl.y * ca;
   }
 
-  path(ctx) {
-    ctx.moveTo(this.rootW.x, this.rootW.y);
-    ctx.quadraticCurveTo(this.ctrlW.x, this.ctrlW.y, this.tip.x, this.tip.y);
+  draw() {
+    noFill();
+    stroke(this.color);
+    strokeWeight(this.weight);
+
+    beginShape();
+    vertex(this.rootW.x, this.rootW.y);
+    quadraticVertex(this.ctrlW.x, this.ctrlW.y, this.pos.x, this.pos.y);
+    endShape();
   }
 }

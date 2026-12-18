@@ -1,131 +1,50 @@
-// 벽 충돌음을 담당하는 아주 작은 Web Audio 엔진.
-// p5.sound는 로컬 미리보기에서 초기화가 멈추는 문제가 있어서 직접 만들었다.
+// 벽 충돌음을 p5.MonoSynth로 만든다.
+// 수업 예제와 같은 방식으로, 정해진 음계에서 음을 하나 골라 짧게 재생한다.
+
 class SoundEngine {
   constructor() {
-    this.ctx = null;
-    this.master = null;
-    this.lastPlay = 0;
-    this.voices = 0;
+    this.synths = [];
+    this.next = 0;
+    this.lastPlay = -1000;
 
-    // Confetti 예제처럼 펜타토닉 계열의 음을 랜덤으로 사용
-    this.scale = [
-      130.81, 146.83, 164.81, 196.00, 220.00,
-      261.63, 293.66, 329.63, 392.00, 440.00, 523.25
-    ];
+    // Confetti 예제처럼 펜타토닉 계열의 음을 사용한다.
+    this.notes = ['C4', 'D4', 'E4', 'G4', 'A4', 'C5', 'D5', 'E5'];
   }
 
-  // 반드시 사용자 제스처(마우스 클릭/드래그) 안에서 호출
+  // 반드시 사용자 제스처(마우스 클릭/드래그) 안에서 호출한다.
   start() {
-    if (!this.ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
+    userStartAudio();
 
-      this.ctx = new AC();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = 0.45;
-      this.master.connect(this.ctx.destination);
-    }
-
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+    // MonoSynth 하나는 한 번에 한 음만 낼 수 있어서
+    // 소리가 서로 끊기지 않도록 4개를 번갈아 사용한다.
+    if (this.synths.length === 0) {
+      for (let i = 0; i < 4; i++) {
+        this.synths.push(new p5.MonoSynth());
+      }
     }
   }
 
-  playWallHit(body) {
-    if (!this.ctx || this.ctx.state !== 'running') return;
-
-    const speed = Math.hypot(body.velocity.x, body.velocity.y);
-    if (speed < 1.2) return;
-
-    const now = this.ctx.currentTime;
-    if (now - this.lastPlay < 0.04) return; // 너무 많은 소리가 겹치지 않게
-    if (this.voices > 9) return;
-
-    this.lastPlay = now;
-
-    const freq = this.scale[Math.floor(Math.random() * this.scale.length)];
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(freq, now);
-
-    const volume = Math.min(0.14, 0.025 + speed * 0.007);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.005);
-    gain.gain.exponentialRampToValueAtTime(
-      0.0001,
-      now + 0.18 + Math.random() * 0.22
-    );
-
-    const pan = this.ctx.createStereoPanner
-      ? this.ctx.createStereoPanner()
-      : null;
-
-    osc.connect(gain);
-
-    if (pan) {
-      pan.pan.value = Math.max(
-        -0.8,
-        Math.min(0.8, (body.position.x / width) * 1.6 - 0.8)
-      );
-      gain.connect(pan);
-      pan.connect(this.master);
-    } else {
-      gain.connect(this.master);
-    }
-
-    this.voices++;
-    osc.onended = () => { this.voices--; };
-
-    osc.start(now);
-    osc.stop(now + 0.5);
-  }
-
-  // 땀방울이 벽에 닿을 때: 짧게 떨어지는 물방울 소리
+  // 땀방울이 벽에 닿을 때: 짧은 물방울 소리
   playDrop(x, y, speed) {
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (this.synths.length === 0) return;
 
-    const now = this.ctx.currentTime;
-    if (now - this.lastPlay < 0.03) return;
-    if (this.voices > 14) return;
-
+    const now = millis();
+    if (now - this.lastPlay < 60) return; // 소리가 너무 많이 겹치지 않게
     this.lastPlay = now;
 
-    const freq = 620 + Math.random() * 480 + Math.min(speed, 18) * 22;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
+    // 벽에 닿은 위치가 왼쪽이면 낮은 음, 오른쪽이면 높은 음
+    const idx = constrain(
+      floor(map(x, 0, width, 0, this.notes.length)),
+      0,
+      this.notes.length - 1
+    );
+    const note = this.notes[idx];
 
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, now);
-    osc.frequency.exponentialRampToValueAtTime(freq * 0.45, now + 0.09);
+    // 빠르게 튄 땀일수록 조금 더 크게
+    const velocity = constrain(map(speed, 2, 16, 0.08, 0.35), 0.08, 0.35);
 
-    const volume = Math.min(0.16, 0.03 + speed * 0.005);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.004);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
-
-    const pan = this.ctx.createStereoPanner
-      ? this.ctx.createStereoPanner()
-      : null;
-
-    osc.connect(gain);
-
-    if (pan) {
-      pan.pan.value = Math.max(
-        -0.9,
-        Math.min(0.9, (x / width) * 1.8 - 0.9)
-      );
-      gain.connect(pan);
-      pan.connect(this.master);
-    } else {
-      gain.connect(this.master);
-    }
-
-    this.voices++;
-    osc.onended = () => { this.voices--; };
-
-    osc.start(now);
-    osc.stop(now + 0.2);
+    const synth = this.synths[this.next % this.synths.length];
+    this.next++;
+    synth.play(note, 0.12, 0, velocity);
   }
 }
